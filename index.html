@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sorteo de Rifas - Suspenso</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background-color: #0f172a;
+            color: white;
+            font-family: system-ui, -apple-system, sans-serif;
+            overflow: hidden;
+        }
+        .text-shadow {
+            text-shadow: 0 4px 10px rgba(0,0,0,0.5);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4">
+    
+    <!-- Background Gradient -->
+    <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-slate-800 via-slate-900 to-black -z-10"></div>
+    <canvas id="confetti" class="fixed inset-0 pointer-events-none z-50"></canvas>
+
+    <h1 class="text-3xl md:text-5xl font-black mb-8 text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 to-amber-600 text-shadow text-center uppercase tracking-wider">
+        Gran Sorteo
+    </h1>
+
+    <!-- Contenedor de la Ruleta -->
+    <div class="relative w-full max-w-md aspect-square drop-shadow-[0_0_30px_rgba(234,179,8,0.2)]">
+        <!-- Puntero Rojo Superior -->
+        <div class="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-2 w-0 h-0 
+                    border-l-[16px] border-l-transparent 
+                    border-r-[16px] border-r-transparent 
+                    border-t-[32px] border-t-red-500 z-10 
+                    drop-shadow-[0_4px_4px_rgba(0,0,0,0.5)]"></div>
+        
+        <!-- Canvas donde se dibuja la ruleta -->
+        <canvas id="roulette" class="w-full h-full bg-slate-900 rounded-full border-4 border-slate-700"></canvas>
+    </div>
+
+    <!-- Botón Girar -->
+    <button id="spinBtn" class="mt-10 px-10 py-4 bg-gradient-to-b from-yellow-400 to-amber-600 rounded-full text-2xl font-black text-slate-900 shadow-[0_0_20px_rgba(234,179,8,0.5)] hover:scale-105 active:scale-95 transition-all outline-none disabled:opacity-50 disabled:cursor-not-allowed">
+        ¡GIRAR RULETA!
+    </button>
+
+    <!-- Modal de Resultados -->
+    <div id="resultModal" class="fixed inset-0 flex items-center justify-center bg-black/80 hidden z-50 transition-opacity">
+        <div class="bg-slate-800 p-8 rounded-3xl border-4 border-yellow-500 shadow-[0_0_50px_rgba(234,179,8,0.5)] text-center transform scale-0 transition-transform duration-500" id="resultBox">
+            <h2 class="text-4xl font-black text-white mb-6 uppercase tracking-widest">¡Ganadores!</h2>
+            <div class="flex flex-col md:flex-row gap-6 md:gap-8 justify-center">
+                <div class="bg-slate-700 p-6 rounded-2xl flex-1 min-w-[150px]">
+                    <p class="text-gray-400 text-lg uppercase tracking-widest mb-2 font-bold">Folio</p>
+                    <p id="folioWinner" class="text-6xl md:text-7xl font-black text-yellow-400">-</p>
+                </div>
+                <div class="bg-slate-700 p-6 rounded-2xl flex-1 min-w-[150px]">
+                    <p class="text-gray-400 text-lg uppercase tracking-widest mb-2 font-bold">Número</p>
+                    <p id="numWinner" class="text-6xl md:text-7xl font-black text-emerald-400">-</p>
+                </div>
+            </div>
+            <button onclick="closeModal()" class="mt-8 px-8 py-3 bg-slate-600 hover:bg-slate-500 text-white rounded-full font-bold text-xl transition-colors shadow-lg">Cerrar y Continuar</button>
+        </div>
+    </div>
+
+    <script>
+        // 1. EXTRAER FOLIOS VÁLIDOS (Lógica Corregida: Progresiva desde el folio)
+        const rawData = [
+            { folio: 3, cantidad: 3, valid: false }, { folio: 6, cantidad: 3, valid: true }, { folio: 9, cantidad: 3, valid: false }, { folio: 12, cantidad: 3, valid: true },
+            { folio: 15, cantidad: 3, valid: false }, { folio: 18, cantidad: 3, valid: false }, { folio: 21, cantidad: 3, valid: false }, { folio: 24, cantidad: 3, valid: false },
+            { folio: 27, cantidad: 3, valid: true }, { folio: 30, cantidad: 3, valid: true }, { folio: 33, cantidad: 3, valid: false }, { folio: 36, cantidad: 3, valid: false },
+            { folio: 39, cantidad: 3, valid: true }, { folio: 42, cantidad: 3, valid: false }, { folio: 45, cantidad: 3, valid: true }, { folio: 48, cantidad: 3, valid: true },
+            { folio: 51, cantidad: 3, valid: true }, { folio: 54, cantidad: 3, valid: true }, { folio: 57, cantidad: 3, valid: true }, { folio: 60, cantidad: 3, valid: true },
+            { folio: 63, cantidad: 3, valid: true }, { folio: 66, cantidad: 3, valid: false }, { folio: 69, cantidad: 3, valid: true }, { folio: 72, cantidad: 3, valid: false },
+            { folio: 75, cantidad: 3, valid: true }, { folio: 78, cantidad: 3, valid: true }, { folio: 81, cantidad: 3, valid: true }, { folio: 84, cantidad: 3, valid: false },
+            { folio: 87, cantidad: 3, valid: true }, { folio: 90, cantidad: 3, valid: true }, { folio: 93, cantidad: 3, valid: false }, { folio: 96, cantidad: 3, valid: true },
+            { folio: 99, cantidad: 3, valid: true }, { folio: 102, cantidad: 3, valid: true }, { folio: 105, cantidad: 3, valid: true }, { folio: 108, cantidad: 3, valid: true },
+            { folio: 111, cantidad: 3, valid: true }, { folio: 114, cantidad: 3, valid: true }, { folio: 117, cantidad: 3, valid: true }, { folio: 120, cantidad: 3, valid: false },
+            { folio: 123, cantidad: 3, valid: true }, { folio: 126, cantidad: 3, valid: true }, { folio: 129, cantidad: 3, valid: true }, { folio: 132, cantidad: 3, valid: true },
+            { folio: 135, cantidad: 3, valid: true }, { folio: 138, cantidad: 3, valid: true }, { folio: 141, cantidad: 3, valid: false }, { folio: 144, cantidad: 3, valid: false },
+            { folio: 147, cantidad: 3, valid: true }, { folio: 150, cantidad: 3, valid: true }, { folio: 153, cantidad: 3, valid: true }, { folio: 156, cantidad: 3, valid: true },
+            { folio: 159, cantidad: 3, valid: false }, { folio: 162, cantidad: 3, valid: false }, { folio: 165, cantidad: 3, valid: true }, { folio: 168, cantidad: 3, valid: false },
+            { folio: 171, cantidad: 3, valid: true }, { folio: 174, cantidad: 3, valid: true }, { folio: 177, cantidad: 3, valid: true }, { folio: 180, cantidad: 3, valid: false },
+            { folio: 183, cantidad: 3, valid: true }, { folio: 186, cantidad: 3, valid: false }, { folio: 189, cantidad: 3, valid: true }, { folio: 192, cantidad: 3, valid: false },
+            { folio: 195, cantidad: 3, valid: true }, { folio: 198, cantidad: 3, valid: true }, { folio: 201, cantidad: 3, valid: false }
+        ];
+
+        let validFolios = [];
+        
+        for (let row of rawData) {
+            if (row.valid) {
+                // Toma el inicio (folio) y suma progresivamente dependiendo la cantidad de rifas
+                for (let i = 0; i < row.cantidad; i++) {
+                    validFolios.push(row.folio + i);
+                }
+            }
+        }
+
+        const validNums = Array.from({length: 10}, (_, i) => i + 1);
+
+        // 2. CONFIGURACIÓN DEL CANVAS
+        const canvas = document.getElementById('roulette');
+        const ctx = canvas.getContext('2d');
+        canvas.width = 600;
+        canvas.height = 600;
+
+        const sliceOuter = (2 * Math.PI) / validFolios.length;
+        const sliceInner = (2 * Math.PI) / validNums.length;
+
+        const colorsOuter = ['#EF476F', '#FFD166', '#06D6A0', '#118AB2', '#073B4C'];
+        const colorsInner = ['#F4A261', '#E76F51', '#2A9D8F', '#E9C46A'];
+
+        // 3. FUNCIONES DE DIBUJO
+        function drawOuterWheel(angleOffset) {
+            for(let i=0; i < validFolios.length; i++) {
+                const startAngle = angleOffset + i * sliceOuter;
+                const endAngle = startAngle + sliceOuter;
+
+                ctx.beginPath();
+                ctx.moveTo(300, 300);
+                ctx.arc(300, 300, 290, startAngle, endAngle);
+                ctx.fillStyle = colorsOuter[i % colorsOuter.length];
+                ctx.fill();
+
+                ctx.save();
+                ctx.translate(300, 300);
+                ctx.rotate(startAngle + sliceOuter/2);
+                ctx.textAlign = "right";
+                ctx.textBaseline = "middle";
+                ctx.fillStyle = (colorsOuter[i%colorsOuter.length] === '#FFD166') ? '#1e293b' : '#fff';
+                ctx.font = "bold 11px 'Arial Narrow', Arial, sans-serif";
+                ctx.fillText(validFolios[i], 280, 0);
+                ctx.restore();
+            }
+        }
+
+        function drawInnerWheel(angleOffset) {
+            ctx.beginPath();
+            ctx.arc(300, 300, 180, 0, 2*Math.PI);
+            ctx.fillStyle = "rgba(0,0,0,0.4)"; // Sombra un poco más oscura para separar
+            ctx.fill();
+
+            for(let i=0; i < validNums.length; i++) {
+                const startAngle = angleOffset + i * sliceInner;
+                const endAngle = startAngle + sliceInner;
+
+                ctx.beginPath();
+                ctx.moveTo(300, 300);
+                ctx.arc(300, 300, 175, startAngle, endAngle);
+                ctx.fillStyle = colorsInner[i % colorsInner.length];
+                ctx.fill();
+                ctx.lineWidth = 1;
+                ctx.strokeStyle = "#ffffff40";
+                ctx.stroke();
+
+                ctx.save();
+                ctx.translate(300, 300);
+                ctx.rotate(startAngle + sliceInner/2);
+                ctx.textAlign = "right";
+                ctx.textBaseline = "middle";
+                ctx.fillStyle = (colorsInner[i%colorsInner.length] === '#E9C46A' || colorsInner[i%colorsInner.length] === '#F4A261') ? '#1e293b' : '#fff';
+                ctx.font = "bold 24px Arial, sans-serif";
+                ctx.fillText(validNums[i], 160, 0);
+                ctx.restore();
+            }
+        }
+
+        function drawCenter() {
+            ctx.beginPath();
+            ctx.arc(300, 300, 50, 0, 2*Math.PI);
+            ctx.fillStyle = "#1e293b";
+            ctx.fill();
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = "#fbbf24";
+            ctx.stroke();
+
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillStyle = "#fbbf24";
+            ctx.font = "bold 18px Arial";
+            ctx.fillText("SUERTE", 300, 300);
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, 600, 600);
+            drawOuterWheel(currentOuterAngle);
+            drawInnerWheel(currentInnerAngle);
+            drawCenter();
+        }
+
+        // 4. SISTEMA DE AUDIO
+        let audioCtx = null;
+        function initAudio() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function playTick(isInnerWheel = false) {
+            if(!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            osc.type = 'sine';
+            // Frecuencia diferente para diferenciar qué ruleta está girando
+            const freq = isInnerWheel ? 1200 : 800; 
+            
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.05);
+            gain.gain.setValueAtTime(0.05, audioCtx.currentTime); 
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.05);
+            osc.start(audioCtx.currentTime);
+            osc.stop(audioCtx.currentTime + 0.05);
+        }
+
+        // 5. LÓGICA DE ANIMACIÓN EN FASES
+        let currentOuterAngle = 0;
+        let currentInnerAngle = 0;
+        let targetOuterAngle = 0;
+        let targetInnerAngle = 0;
+        let startOuterAngle = 0;
+        let startInnerAngle = 0;
+        
+        let outerStartTime = null;
+        let innerStartTime = null;
+        
+        let phase = 0; // 0 = Inactivo, 1 = Girando Exterior, 2 = Girando Interior
+        let lastTickOuter = 0;
+        let lastTickInner = 0;
+
+        let finalFolio = null;
+        let finalNum = null;
+
+        function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+
+        function animate(timestamp) {
+            if (phase === 1) {
+                // FASE 1: Girar Folios (Exterior)
+                if (!outerStartTime) outerStartTime = timestamp;
+                const elapsed = timestamp - outerStartTime;
+                let progress = elapsed / 6000; // 6 Segundos
+
+                if (progress >= 1) {
+                    progress = 1;
+                    phase = 2; // Inicia la fase 2
+                }
+
+                const easeOuter = easeOutCubic(progress);
+                currentOuterAngle = startOuterAngle + (targetOuterAngle - startOuterAngle) * easeOuter;
+
+                if (currentOuterAngle - lastTickOuter >= sliceOuter) {
+                    playTick(false);
+                    lastTickOuter += Math.floor((currentOuterAngle - lastTickOuter) / sliceOuter) * sliceOuter;
+                }
+
+            } else if (phase === 2) {
+                // FASE 2: Girar Números (Interior)
+                if (!innerStartTime) innerStartTime = timestamp;
+                const elapsed = timestamp - innerStartTime;
+                let progress = elapsed / 5000; // 5 Segundos (Suspenso)
+
+                if (progress >= 1) {
+                    progress = 1;
+                    phase = 0; // Termina
+                    document.getElementById('spinBtn').disabled = false;
+                    setTimeout(showResults, 400); // Pequeña pausa antes del resultado
+                }
+
+                const easeInner = easeOutCubic(progress);
+                currentInnerAngle = startInnerAngle + (targetInnerAngle - startInnerAngle) * easeInner;
+
+                if (currentInnerAngle - lastTickInner >= sliceInner) {
+                    playTick(true);
+                    lastTickInner += Math.floor((currentInnerAngle - lastTickInner) / sliceInner) * sliceInner;
+                }
+            }
+
+            draw();
+
+            if (phase !== 0) {
+                requestAnimationFrame(animate);
+            }
+        }
+
+        draw();
+
+        // 6. EVENTO DEL BOTÓN
+        document.getElementById('spinBtn').addEventListener('click', () => {
+            if(phase !== 0) return; // Prevenir múltiples clicks
+            
+            initAudio();
+            phase = 1;
+            document.getElementById('spinBtn').disabled = true;
+            document.getElementById('resultModal').classList.add('hidden');
+            
+            const winOuterIdx = Math.floor(Math.random() * validFolios.length);
+            const winInnerIdx = Math.floor(Math.random() * validNums.length);
+
+            finalFolio = validFolios[winOuterIdx];
+            finalNum = validNums[winInnerIdx];
+
+            const centerOuter = winOuterIdx * sliceOuter + sliceOuter/2;
+            const centerInner = winInnerIdx * sliceInner + sliceInner/2;
+
+            let baseOuter = (3 * Math.PI / 2) - centerOuter;
+            baseOuter = (baseOuter % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+
+            let baseInner = (3 * Math.PI / 2) - centerInner;
+            baseInner = (baseInner % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+
+            startOuterAngle = currentOuterAngle;
+            startInnerAngle = currentInnerAngle;
+
+            let currentModOuter = (startOuterAngle % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+            let currentModInner = (startInnerAngle % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+
+            let diffOuter = baseOuter - currentModOuter;
+            if (diffOuter < 0) diffOuter += 2 * Math.PI;
+
+            let diffInner = baseInner - currentModInner;
+            if (diffInner < 0) diffInner += 2 * Math.PI;
+
+            targetOuterAngle = startOuterAngle + diffOuter + (10 * 2 * Math.PI); // 10 Vueltas
+            targetInnerAngle = startInnerAngle + diffInner + (15 * 2 * Math.PI); // 15 Vueltas
+            
+            lastTickOuter = startOuterAngle;
+            lastTickInner = startInnerAngle;
+            outerStartTime = null;
+            innerStartTime = null;
+            
+            requestAnimationFrame(animate);
+        });
+
+        // 7. SISTEMA DE RESULTADOS Y CONFETTI
+        function showResults() {
+            const modal = document.getElementById('resultModal');
+            const box = document.getElementById('resultBox');
+            
+            document.getElementById('folioWinner').innerText = finalFolio;
+            document.getElementById('numWinner').innerText = finalNum;
+            
+            modal.classList.remove('hidden');
+            void modal.offsetWidth;
+            box.classList.remove('scale-0');
+            box.classList.add('scale-100');
+            
+            startConfetti();
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('resultModal');
+            const box = document.getElementById('resultBox');
+            box.classList.remove('scale-100');
+            box.classList.add('scale-0');
+            setTimeout(() => modal.classList.add('hidden'), 500);
+            stopConfetti();
+        }
+
+        // CONFETTI
+        const canvasC = document.getElementById('confetti');
+        const ctxC = canvasC.getContext('2d');
+        let particles = [];
+        let confettiAnimationId;
+
+        function resizeConfetti() {
+            canvasC.width = window.innerWidth;
+            canvasC.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeConfetti);
+        resizeConfetti();
+
+        function startConfetti() {
+            particles = [];
+            for(let i=0; i<150; i++) {
+                particles.push({
+                    x: Math.random() * canvasC.width,
+                    y: Math.random() * canvasC.height - canvasC.height,
+                    r: Math.random() * 6 + 4,
+                    dx: Math.random() * 4 - 2,
+                    dy: Math.random() * 4 + 3,
+                    color: `hsl(${Math.random()*360}, 100%, 60%)`
+                });
+            }
+            drawConfetti();
+        }
+
+        function stopConfetti() {
+            cancelAnimationFrame(confettiAnimationId);
+            ctxC.clearRect(0,0, canvasC.width, canvasC.height);
+        }
+
+        function drawConfetti() {
+            ctxC.clearRect(0,0, canvasC.width, canvasC.height);
+            let active = false;
+            particles.forEach(p => {
+                ctxC.beginPath();
+                ctxC.arc(p.x, p.y, p.r, 0, 2*Math.PI);
+                ctxC.fillStyle = p.color;
+                ctxC.fill();
+                p.x += p.dx;
+                p.y += p.dy;
+                if (p.y < canvasC.height + 10) active = true;
+            });
+            if (active) {
+                confettiAnimationId = requestAnimationFrame(drawConfetti);
+            }
+        }
+    </script>
+</body>
+</html>
