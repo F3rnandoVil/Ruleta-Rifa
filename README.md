@@ -64,4 +64,4 @@ Abre el archivo index.html o levanta un servidor de desarrollo (por ejemplo usan
 
 Asegúrate de tener conexión a internet la primera vez que lo abres (para cargar los estilos de Tailwind CSS).
 
-Haz clic en el botón "¡GIRAR RULETA!" y disfruta del sorteo.
+Haz clic en el botón "¡GIRAR RULETA!" y prueba el sistema tu mismo.
